@@ -689,6 +689,7 @@ const DAY_OPTS = [   // [carte, présent (aujourd'hui / demain), passé (ce que 
   ['Maman', 'maman vient me chercher', 'maman est venue me chercher'], ['Copines', 'je vois mes copines', 'j’ai vu mes copines'],
   ['Anniversaire', 'on fête un anniversaire', 'on a fêté un anniversaire'], ['Sport', 'je fais du sport', 'j’ai fait du sport'],
   ['Télé', 'je regarde la télé', 'j’ai regardé la télé'], ['iPad', 'je joue à l’iPad', 'j’ai joué à l’iPad'],
+  ['Chercher frères et sœurs', 'je vais chercher mes frères et sœurs à l’école', 'je suis allée chercher mes frères et sœurs à l’école', ['Yusuf', 'Nayla', 'École']],
   ['Bain', 'je prends mon bain', 'j’ai pris mon bain'], ['Dormir', 'je vais dormir', 'je suis allée dormir'], ['Me reposer', 'je me repose', 'je me suis reposée']];
 // [clé, carte, aujourd'hui, demain, passé]
 const DAY_MOMENTS = [['matin', 'Ce matin', 'ce matin,', 'demain matin,', 'ce matin,', 'hier matin,'], ['midi', 'Manger', 'à midi,', 'demain midi,', 'à midi,', 'hier midi,'],
@@ -696,10 +697,14 @@ const DAY_MOMENTS = [['matin', 'Ce matin', 'ce matin,', 'demain matin,', 'ce mat
 const MOMENT_NAME = { matin: 'Le matin', midi: 'À midi', aprem: 'L’après-midi', soir: 'Le soir' };
 const JOUR_NOM = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const planOf = d => S.week[((d % 7) + 7) % 7] || {};
+const MAX_PLACES = 3;   // jusqu'à 3 endroits par moment (ex. école, puis orthophoniste, puis chercher les frères et sœurs)
+const planList = (d, k) => { const v = planOf(d)[k]; return (Array.isArray(v) ? v : v ? [v] : []).filter(x => DAY_OPTS.some(o => o[0] === x)); };
+const optPic = name => { const o = DAY_OPTS.find(x => x[0] === name); for (const n of [name].concat((o && o[3]) || [])) { const c = lookup(n); if (c) return c; } return null; };
 const capF = t => t.charAt(0).toUpperCase() + t.slice(1);
 function planLine(d, k, mode) {   // mode : 'today' | 'tomorrow' | 'past'
-  const m = DAY_MOMENTS.find(x => x[0] === k), o = DAY_OPTS.find(x => x[0] === planOf(d)[k]); if (!o) return '';
-  return endP(capF((mode === 'tomorrow' ? m[3] : mode === 'past' ? m[4] : mode === 'yesterday' ? m[5] : m[2]) + ' ' + (mode === 'past' || mode === 'yesterday' ? o[2] : o[1])));
+  const m = DAY_MOMENTS.find(x => x[0] === k), os = planList(d, k).map(n => DAY_OPTS.find(x => x[0] === n)); if (!os.length) return '';
+  const past = mode === 'past' || mode === 'yesterday';
+  return endP(capF((mode === 'tomorrow' ? m[3] : mode === 'past' ? m[4] : mode === 'yesterday' ? m[5] : m[2]) + ' ' + os.map(o => past ? o[2] : o[1]).join(', puis ')));
 }
 function planText(d, mode) { return DAY_MOMENTS.map(m => planLine(d, m[0], mode)).filter(Boolean).join(' '); }
 const picEl = c => c && c.image ? Object.assign(document.createElement('img'), { src: c.image, alt: '' }) : h('div', 'emo', (c && c.emoji) || '•');
@@ -724,7 +729,7 @@ function longBtn(el, fn) {   // appui long (0,8 s) OU 3 touchers rapides — mar
 }
 function planBlock(title, d, mode, cls) {
   const box = h('div', 'planBox ' + cls), hd = h('div', 'planHead');
-  hd.append(h('h2', '', title)); const filled = DAY_MOMENTS.filter(m => planOf(d)[m[0]]);
+  hd.append(h('h2', '', title)); const filled = DAY_MOMENTS.filter(m => planList(d, m[0]).length);
   if (filled.length) {
     const r = h('button', 'btn primary', '🔊 Écouter'); r.onclick = () => speak(planText(d, mode), true); hd.append(r);
     const x = h('button', 'btn clearDay', '✕'); x.title = 'Effacer ce jour'; let armed = null;
@@ -737,7 +742,7 @@ function planBlock(title, d, mode, cls) {
   box.append(hd);
   if (!filled.length) { box.append(h('p', 'hint', 'Rien de prévu pour ' + JOUR_NOM[((d % 7) + 7) % 7] + '.')); return box; }
   filled.forEach(([k, mc]) => {
-    const row = h('button', 'dayRow'); row.append(picEl(lookup(mc)), picEl(lookup(planOf(d)[k])), h('span', 'what', planLine(d, k, mode)));
+    const row = h('button', 'dayRow'); row.append(picEl(lookup(mc)), ...planList(d, k).map(n => picEl(optPic(n))), h('span', 'what', planLine(d, k, mode)));
     row.onclick = () => speak(planLine(d, k, mode)); box.append(row);
   });
   return box;
@@ -757,7 +762,7 @@ function renderDayplan(sec) {
     mk('Quel jour ?', 'Aujourd’hui', () => go('jours')));
   v.append(h('h2', '', 'Je raconte'), say);
   // le programme
-  const any = DAY_MOMENTS.some(m => planOf(today)[m[0]]);
+  const any = DAY_MOMENTS.some(m => planList(today, m[0]).length);
   if (any) { const p = h('button', 'btn', '🗣️ Raconter ma journée avec le programme'); p.onclick = () => speak(planText(today, 'past'), true); v.append(h('div', 'row flowBar', '')); v.lastChild.append(p); }
   v.append(planBlock('Hier (' + JOUR_NOM[(today + 6) % 7] + ')', (today + 6) % 7, 'yesterday', 'yes'), planBlock('Aujourd’hui (' + JOUR_NOM[today] + ')', today, 'today', 'tod'), planBlock('Demain (' + JOUR_NOM[(today + 1) % 7] + ')', today + 1, 'tomorrow', 'tom'));
   const ed = h('button', 'btn editPlan', '✏️ Préparer la journée (parent : appui long ou 3 touchers)'); longBtn(ed, () => { S.dayEdit = today; renderView(); }); v.append(ed);
@@ -775,8 +780,20 @@ function renderDayEdit(sec) {
   DAY_MOMENTS.forEach(([k, mc]) => {
     const box = h('div', 'planBox'); const hd = h('div', 'planHead'); hd.append(picEl(lookup(mc)), h('h2', '', MOMENT_NAME[k])); box.append(hd);
     const strip = h('div', 'optStrip');
-    const none = h('button', 'opt' + (!planOf(d)[k] ? ' on' : '')); none.append(h('div', 'emo', '—'), h('span', '', 'Rien')); none.onclick = () => { delete S.week[d][k]; LS.set('ambrine-week', S.week); renderView(); }; strip.append(none);
-    DAY_OPTS.forEach(([o]) => { const b = h('button', 'opt' + (planOf(d)[k] === o ? ' on' : '')); b.append(picEl(lookup(o)), h('span', '', o)); b.onclick = () => { S.week[d] = S.week[d] || {}; S.week[d][k] = o; LS.set('ambrine-week', S.week); renderView(); }; strip.append(b); });
+    hd.append(h('span', 'hint', ' (jusqu’à ' + MAX_PLACES + ', dans l’ordre)'));
+    const none = h('button', 'opt' + (!planList(d, k).length ? ' on' : '')); none.append(h('div', 'emo', '—'), h('span', '', 'Rien')); none.onclick = () => { delete S.week[d][k]; LS.set('ambrine-week', S.week); renderView(); }; strip.append(none);
+    DAY_OPTS.forEach(([o]) => {
+      const cur = planList(d, k), pos = cur.indexOf(o), b = h('button', 'opt' + (pos >= 0 ? ' on' : ''));
+      b.append(picEl(optPic(o)), h('span', '', (pos >= 0 && cur.length > 1 ? (pos + 1) + '. ' : '') + o));
+      b.onclick = () => {
+        let list = planList(d, k);
+        if (list.includes(o)) list = list.filter(x => x !== o);
+        else { if (list.length >= MAX_PLACES) { toast('Maximum ' + MAX_PLACES + ' endroits'); return; } list = list.concat(o); }
+        S.week[d] = S.week[d] || {}; if (list.length) S.week[d][k] = list; else delete S.week[d][k];
+        LS.set('ambrine-week', S.week); renderView();
+      };
+      strip.append(b);
+    });
     box.append(strip); v.append(box);
   });
 }
@@ -891,7 +908,7 @@ function openParent() {
   dl.onclick = () => downloadVideos(dl, pg); c.append(dl, pg); b.append(c);
   // à propos
   c = h('div', 'card'); c.append(h('h3', '', 'À savoir'));
-  c.append(h('p', 'note', 'Version 54 · 88 pictogrammes + cartes mot/emoji · phrases guidées · 88 animations articulées (le reste : appui avec retour visuel, sans animation). Les vidéos Elix et AutiSignes sont des références de signes : le lien avec chaque pictogramme a été fait d’après le titre et doit être vérifié par l’orthophoniste. Usage privé familial.'));
+  c.append(h('p', 'note', 'Version 55 · 88 pictogrammes + cartes mot/emoji · phrases guidées · 88 animations articulées (le reste : appui avec retour visuel, sans animation). Les vidéos Elix et AutiSignes sont des références de signes : le lien avec chaque pictogramme a été fait d’après le titre et doit être vérifié par l’orthophoniste. Usage privé familial.'));
   const wipe = h('button', 'btn', '🗑 Effacer favoris, phrases et réglages'); wipe.onclick = () => { if (confirm('Tout effacer sur cet appareil (hors photos de famille) ?')) { ['ambrine-favs', 'ambrine-labels', 'ambrine-story', 'ambrine-settings'].forEach(k => localStorage.removeItem(k)); location.reload(); } };
   c.append(wipe); b.append(c);
   if (!$('#parentDialog').open) $('#parentDialog').showModal();
@@ -971,6 +988,7 @@ async function init() {
   S.cards = cards; S.signs = signs; S.animIndex = ai;
   if (!S.week) { S.week = {}; for (let d = 0; d < 7; d++) S.week[d] = {}; const old = LS.get('ambrine-day', null); if (old) S.week[new Date().getDay()] = old; }
   if (!LS.get('ambrine-ortho-v1', null)) { [1, 3].forEach(d => { S.week[d] = S.week[d] || {}; S.week[d].matin = 'Orthophoniste'; }); LS.set('ambrine-week', S.week); LS.set('ambrine-ortho-v1', 1); }   // orthophoniste : lundi et mercredi matin
+  if (!LS.get('ambrine-lundi-v2', null)) { S.week[1] = S.week[1] || {}; S.week[1].matin = ['École', 'Orthophoniste', 'Chercher frères et sœurs']; S.week[1].midi = 'Manger'; LS.set('ambrine-week', S.week); LS.set('ambrine-lundi-v2', 1); }   // lundi : école jusqu'à 10 h, orthophoniste 10 h–11 h 30, chercher les frères et sœurs, puis manger à la maison
   S.flows = buildFlows(lookup); if (S.flows.miss.length) console.warn('cartes manquantes', S.flows.miss);
   const fs = h('button', '', '⛶'); fs.id = 'fsBtn'; fs.onclick = toggleFull; document.body.append(fs);
   const hb = h('button', '', '🏠'); hb.id = 'fsHome'; hb.setAttribute('aria-label', 'Accueil'); hb.onclick = () => go('home'); document.body.append(hb);

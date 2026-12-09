@@ -157,16 +157,30 @@ function buildFlows(find) {
   const orthoAct = act('Chez l’orthophoniste, pour…', [
     I('Memory', 'jouer au memory'), I('Jeu des voitures', 'jouer au jeu des voitures'), I('Jeu des chiffres', 'jouer au jeu des chiffres'),
     I('Mon classeur', 'travailler avec mon classeur'), I('Je raconte', 'apprendre à parler'), I('Lire', 'lire une histoire'), I('Dessiner', 'dessiner')]);
-  const how = act => ({ title: 'Comment j’y vais ?', items: [
-    I('Bus', 'en bus', act), I('Voiture', 'en voiture', act), I('À pied', 'à pied', act), I({ label: 'Passer', emoji: '⏭️' }, '', act)] });
+  /* où → comment → AVEC QUI (plusieurs) → pour faire quoi : une étape « avec qui » propre à chaque endroit */
+  const GO_WITH = [['Papa', 'papa'], ['Maman', 'maman'], ['Yusuf', 'Yusuf'], ['Nayla', 'Nayla'],
+    [{ label: 'Mes frères et sœurs', emoji: '👧👦' }, 'mes frères et sœurs'], ['Mamie', 'mamie'], ['Papi', 'papi'],
+    ['Maîtresse', 'la maîtresse'], ['Mon AESH', 'mon AESH'], [{ label: 'Ma classe', emoji: '🏫' }, 'ma classe'], ['Copines', 'mes copines']];
+  const WHO_CACHE = new Map();
+  const whoFor = act => {
+    if (WHO_CACHE.has(act)) return WHO_CACHE.get(act);
+    const more = { title: 'Et qui encore ?', hideUsed: true, items: [] };
+    more.items = GO_WITH.map(([c, s]) => I(c, 'et ' + s, more)).concat([I({ label: 'Continuer', emoji: '➡️' }, '', act)]);
+    const n = { title: 'Avec qui ?', items: GO_WITH.map(([c, s]) => I(c, 'avec ' + s, more)).concat([
+      I({ label: 'Toute la famille', image: 'assets/cards/famille_tous.webp', style: 'photo' }, 'avec toute la famille', act),
+      I({ label: 'Toute seule', emoji: '🙋‍♀️' }, 'toute seule', act), I({ label: 'Passer', emoji: '⏭️' }, '', act)]) };
+    WHO_CACHE.set(act, n); return n;
+  };
+  const how = act => { const w = whoFor(act); return { title: 'Comment j’y vais ?', items: [
+    I('Bus', 'en bus', w), I('Voiture', 'en voiture', w), I('À pied', 'à pied', w), I({ label: 'Passer', emoji: '⏭️' }, '', w)] }; };
   const psyAct = act('Chez la psychomotricienne, pour…', [
     I({ label: 'Le pont', emoji: '🌉' }, 'marcher sur le pont'), I({ label: 'Équilibre', emoji: '🤸‍♀️' }, 'faire de l’équilibre'), I({ label: 'Sauter', emoji: '🦘' }, 'sauter'),
     I({ label: 'Grimper', emoji: '🧗‍♀️' }, 'grimper'), I('Ballon', 'jouer au ballon'), I(JOUER, 'jouer')]);
   const vaisItems = [
     I({ label: 'Psychomotricienne', emoji: '🤸‍♀️' }, 'chez la psychomotricienne', how(psyAct)),
     I('École', 'à l’école', how(ecoleAct)), I('Maison', 'à la maison', how(maisonAct)), I('Parc', 'au parc', how(parcAct)), I('Piscine', 'à la piscine', how(piscAct)),
-    I('Magasin', 'au magasin', how(magAct)), I('Restaurant', 'au restaurant', how(restoAct)), I('Jardin', 'dans le jardin', parcAct), I('Aire de jeux', 'à l’aire de jeux', how(parcAct)),
-    I('Dehors', 'dehors', parcAct), I('Cantine', 'à la cantine', cantAct), I('Mamie', 'chez mamie', how(famAct)), I('Papi', 'chez papi', how(famAct)),
+    I('Magasin', 'au magasin', how(magAct)), I('Restaurant', 'au restaurant', how(restoAct)), I('Jardin', 'dans le jardin', whoFor(parcAct)), I('Aire de jeux', 'à l’aire de jeux', how(parcAct)),
+    I('Dehors', 'dehors', whoFor(parcAct)), I('Cantine', 'à la cantine', whoFor(cantAct)), I('Mamie', 'chez mamie', how(famAct)), I('Papi', 'chez papi', how(famAct)),
     I('Docteur', 'chez le docteur', how(docAct)), I('Orthophoniste', 'chez l’orthophoniste', how(orthoAct)), I('Bus', 'prendre le bus', busTo), I('Voiture', 'partir en voiture', carTo), I('Bain', 'prendre mon bain'), I('Dormir', 'dormir'), I('Toilettes', 'aux toilettes')];
   const vais = { title: 'Je vais…', items: vaisItems };
   const vaisCont = { title: 'Et après, je vais…', pre: 'et après, je vais', items: vaisItems };
@@ -183,7 +197,7 @@ function buildFlows(find) {
   whoMore.items = PEOPLE.map(([c, s]) => I(c, 'et ' + s, whoMore)).concat([END]);
   withWho.items.forEach(it => { if (it.say && it.say.startsWith('avec ') && it.say !== 'avec toute la famille') it.next = whoMore; });
   playWith.items.forEach(it => { if (/^avec (papa|maman|mes copines|Yusuf|Nayla|mamie|papi)$/.test(it.say)) it.next = whoMore; });
-  ACTS.forEach(n => { n.items.forEach(it => { if (it !== END && !it.next && !/avec (papa|maman|mes copines|Yusuf|Nayla|mamie|papi|la maîtresse|mon AESH)/i.test(it.say)) it.next = withWho; }); });
+  /* « avec qui » se choisit maintenant AVANT « pour faire quoi » (voir whoFor) */
   const vaisAfter = { title: 'Et après, je vais…', items: vaisItems };
   vaisCont.title = 'Et après…'; delete vaisCont.pre;
   /* et après… : toutes les images comme au début, la journée continue */
@@ -196,7 +210,7 @@ function buildFlows(find) {
   /* plusieurs jeux chez l'orthophoniste : « jouer au memory et au jeu des voitures » */
   const ORTHO_GAMES = [['Memory', 'au memory'], ['Jeu des voitures', 'au jeu des voitures'], ['Jeu des chiffres', 'au jeu des chiffres'], ['Puzzle', 'au puzzle']];
   const gameMore = { title: 'Et quoi encore ?', hideUsed: true, items: [] };
-  gameMore.items = ORTHO_GAMES.map(([c, s]) => I(c, 'et ' + s, gameMore)).concat([I({ label: 'Continuer', emoji: '➡️' }, '', withWho)]);
+  gameMore.items = ORTHO_GAMES.map(([c, s]) => I(c, 'et ' + s, gameMore)).concat([I({ label: 'C’est tout', emoji: '✅' }, '')]); gameMore.cont = vaisCont;
   orthoAct.items.forEach(it => { if (/^jouer au /.test(it.say)) it.next = gameMore; });
   ACTS.forEach(n => { n.cont = vaisCont; });
 

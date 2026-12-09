@@ -8,6 +8,7 @@ const SECTIONS = [
   { id: 'home', label: 'Accueil', ico: '🏠', color: '#6b3a9e' },
   { id: 'journee', label: 'Ma journée', ico: '📋', color: '#d9762b', type: 'dayplan' },
   { id: 'phrases', label: 'Je parle', ico: '🗣️', color: '#8a56c2', type: 'phrases', hidden: true },
+  { id: 'ici', label: 'Je suis ici', ico: '📍', color: '#0e8f7e', type: 'here', hidden: true },
   { id: 'anims', label: 'Ça bouge !', ico: '🎬', color: '#e0559a', type: 'anims', hidden: true },
   { id: 'communique', label: 'Je communique', ico: '💬', color: '#7c5cd6', groups: [['communique', '']] },
   { id: 'emotions', label: 'Mes émotions', ico: '💗', color: '#ef7fb0', groups: [['emotions', '']] },
@@ -300,11 +301,12 @@ function renderHome() {
   hello.append(im, h('h1', '', 'Bonjour Ambrine !')); v.append(hello);
   setTimeout(() => { if (animAllowed()) im.play().catch(() => { }); }, 400);
   const g = h('div', 'themes');
-  THEMES.forEach(t => { const b = h('button', 'theme'); b.style.setProperty('--tc', t.color); b.append(picEl(lookup(t.pic) || { emoji: t.emoji }), h('span', '', t.lab)); b.onclick = () => { S.words = []; drawStrip(); t.go(); }; g.append(b); });
+  THEMES.forEach(t => { const b = h('button', 'theme' + (t.wide ? ' wide' : '')); b.style.setProperty('--tc', t.color); b.append(picEl(lookup(t.pic) || { emoji: t.emoji }), h('span', '', t.lab)); b.onclick = () => { S.words = []; drawStrip(); t.go(); }; g.append(b); });
   v.append(g);
 }
 /* l'Accueil : 8 portes d'entrée, chacune ouvre des images qui construisent la phrase */
 const THEMES = [
+  { lab: 'Je suis ici', pic: 'Orthophoniste', emoji: '📍', color: '#0e8f7e', wide: true, go: () => go('ici') },
   { lab: 'Ma journée', pic: 'Ma journée', emoji: '📅', color: '#f2862e', go: () => go('journee') },
   { lab: 'Je mange', pic: 'Manger', emoji: '🍽️', color: '#35b24a', go: () => go('nourriture') },
   { lab: 'J’ai besoin', pic: 'Toilettes', emoji: '💧', color: '#2196e8', go: () => go('besoins') },
@@ -313,6 +315,45 @@ const THEMES = [
   { lab: 'Ma famille', pic: 'Tout le monde', emoji: '👨‍👩‍👧', color: '#8b57d9', go: () => go('famille') },
   { lab: 'Je veux', pic: 'Je veux', emoji: '🙌', color: '#14ae9f', go: () => startFlow('veux') },
   { lab: 'Je demande', pic: 'Tu viens ?', emoji: '👋', color: '#ff7043', go: () => startFlow('demande') }];
+/* ------------------------------------------------------------------ je suis ici : parler sur place, un toucher = une phrase */
+const HERE_PLACES = [   // [carte, phrase « je suis… », phrases propres à l'endroit : [carte(s), phrase, emoji de secours]]
+  ['Orthophoniste', 'Je suis chez l’orthophoniste.', [
+    [['Jeu des voitures', 'Voiture'], 'Je veux jouer au jeu des voitures avec toi.', '🚗'], [['Jeu des chiffres'], 'Je veux jouer au jeu des chiffres avec toi.', '🔢'],
+    [['Memory'], 'Je veux jouer au memory avec toi.', '🃏'], [['Puzzle'], 'Je veux faire un puzzle avec toi.', '🧩'], [['Mon classeur'], 'Je veux travailler avec mon classeur.', '📒']]],
+  ['École', 'Je suis à l’école.', [
+    [['Récréation'], 'Je veux aller à la récréation.', '🛝'], [['Dessiner'], 'Je veux dessiner.', '🖍️'], [['Lire'], 'Je veux lire une histoire.', '📖'],
+    [['Copines'], 'Je veux jouer avec mes copines.', '👭'], [['Maîtresse'], 'Maîtresse, regarde !', '👩‍🏫']]],
+  ['Maison', 'Je suis à la maison.', [
+    [['Jouer', 'Puzzle'], 'Je veux jouer.', '🎲'], [['Télé'], 'Je veux regarder la télé.', '📺'], [['iPad'], 'Je veux l’iPad.', '📱'],
+    [['Manger'], 'Je veux manger.', '🍽️'], [['Câlin'], 'Je veux un câlin.', '🤗']]],
+  ['Mamie', 'Je suis chez mamie.', [
+    [['Câlin'], 'Mamie, je veux un câlin.', '🤗'], [['Gâteau'], 'Je veux du gâteau.', '🍰'], [['Jardin'], 'Je veux jouer dans le jardin.', '🌳'],
+    [['Manger'], 'Je veux manger.', '🍽️'], [['Télé'], 'Je veux regarder la télé.', '📺']]],
+  ['Parc', 'Je suis au parc.', [
+    [['Balançoire'], 'Je veux faire de la balançoire.', '🪁'], [['Toboggan'], 'Je veux faire du toboggan.', '🛝'], [['Ballon'], 'Je veux jouer au ballon.', '⚽'],
+    [['Vélo'], 'Je veux faire du vélo.', '🚲'], [['Bulles'], 'Je veux faire des bulles.', '🫧']]],
+  ['Piscine', 'Je suis à la piscine.', [
+    [['Nager'], 'Je veux nager.', '🏊‍♀️'], [['Toboggan'], 'Je veux faire du toboggan.', '🛝'], [['Jouer', 'Puzzle'], 'Je veux jouer dans l’eau.', '💦'],
+    [['Froid'], 'J’ai froid.', '🥶'], [['Sortir', 'Dehors'], 'Je veux sortir de l’eau.', '🚪']]]];
+// mots de partout : toujours les mêmes, toujours à la même place
+const HERE_CORE = [[['Encore'], 'Encore !', '🔁'], [['Fini', 'C’est fini'], 'C’est fini.', '✋'], [['Aide-moi'], 'Aide-moi.', '🙋‍♀️'],
+  [['Me reposer', 'Pause'], 'Je veux une pause.', '⏸️'], [['Boire'], 'Je veux boire.', '🥤'], [['Toilettes'], 'Je veux aller aux toilettes.', '🚽'],
+  [['Maison'], 'Je veux rentrer à la maison.', '🏠'], [['Oui'], 'Oui.', '👍'], [['Non'], 'Non.', '👎']];
+const herePic = (names, emo) => { for (const n of names) { const c = lookup(n); if (c) return c; } return { emoji: emo }; };
+function renderHere(sec) {
+  const v = $('#view-cards'); v.replaceChildren(); v.append(viewTitle(sec));
+  if (!HERE_PLACES.some(p => p[0] === S.here)) S.here = LS.get('ambrine-here', 'Orthophoniste');
+  const places = h('div', 'row hereChips');
+  HERE_PLACES.forEach(([pl]) => { const b = h('button', 'chip hereChip' + (pl === S.here ? ' on' : '')); b.append(picEl(herePic([pl], '📍')), h('span', '', pl));
+    b.onclick = () => { S.here = pl; LS.set('ambrine-here', pl); renderHere(sec); speak(HERE_PLACES.find(p => p[0] === pl)[1]); }; places.append(b); });
+  v.append(places);
+  const place = HERE_PLACES.find(p => p[0] === S.here);
+  const tile = (pic, text, cls) => { const b = h('button', 'flowBtn big hereBtn ' + (cls || '')); b.append(picEl(pic), h('span', '', text)); b.onclick = () => speak(text, true); return b; };
+  const top = h('div', 'flowRoots homeBig'); top.append(tile(herePic([place[0]], '📍'), place[1], 'hereMain'));
+  place[2].forEach(([n, t, e]) => top.append(tile(herePic(n, e), t)));
+  v.append(top, h('h2', '', 'Partout'));
+  const core = h('div', 'flowRoots hereCore'); HERE_CORE.forEach(([n, t, e]) => core.append(tile(herePic(n, e), t))); v.append(core);
+}
 function renderCards(sec) {
   const v = $('#view-cards'); v.replaceChildren(); v.append(viewTitle(sec));
   if (sec.id === 'besoins') { const r = h('div', 'flowRoots'); [].forEach(([k, lab, pic]) => { const b = h('button', 'flowBtn big'); b.append(picEl(lookup(pic)), h('span', '', lab)); b.onclick = () => startFlow(k); r.append(b); }); v.append(r); }
@@ -803,7 +844,7 @@ function renderView() {
   if (sec.id === 'home') { renderHome(); $('#view-home').classList.remove('hidden'); }
   else {
     $('#view-cards').classList.remove('hidden');
-    if (sec.type === 'dayplan') renderDayplan(sec); else if (sec.type === 'phrases') renderPhrases(); else if (sec.type === 'days') renderDays(sec); else if (sec.type === 'anims') renderAnims(sec);
+    if (sec.type === 'dayplan') renderDayplan(sec); else if (sec.type === 'phrases') renderPhrases(); else if (sec.type === 'days') renderDays(sec); else if (sec.type === 'here') renderHere(sec); else if (sec.type === 'anims') renderAnims(sec);
     else if (sec.groups) renderCards(sec); else if (sec.type === 'family') renderFamily(sec); else if (sec.type === 'favs') renderFavs();
     else if (sec.type === 'story') renderStory(); else if (sec.type === 'signs') renderSigns();
   }
@@ -908,7 +949,7 @@ function openParent() {
   dl.onclick = () => downloadVideos(dl, pg); c.append(dl, pg); b.append(c);
   // à propos
   c = h('div', 'card'); c.append(h('h3', '', 'À savoir'));
-  c.append(h('p', 'note', 'Version 56 · 88 pictogrammes + cartes mot/emoji · phrases guidées · 88 animations articulées (le reste : appui avec retour visuel, sans animation). Les vidéos Elix et AutiSignes sont des références de signes : le lien avec chaque pictogramme a été fait d’après le titre et doit être vérifié par l’orthophoniste. Usage privé familial.'));
+  c.append(h('p', 'note', 'Version 57 · 88 pictogrammes + cartes mot/emoji · phrases guidées · 88 animations articulées (le reste : appui avec retour visuel, sans animation). Les vidéos Elix et AutiSignes sont des références de signes : le lien avec chaque pictogramme a été fait d’après le titre et doit être vérifié par l’orthophoniste. Usage privé familial.'));
   const wipe = h('button', 'btn', '🗑 Effacer favoris, phrases et réglages'); wipe.onclick = () => { if (confirm('Tout effacer sur cet appareil (hors photos de famille) ?')) { ['ambrine-favs', 'ambrine-labels', 'ambrine-story', 'ambrine-settings'].forEach(k => localStorage.removeItem(k)); location.reload(); } };
   c.append(wipe); b.append(c);
   if (!$('#parentDialog').open) $('#parentDialog').showModal();

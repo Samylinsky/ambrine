@@ -384,3 +384,13 @@ body.immersive #nav{display:none}
 .planBox.yes{border-color:#2f8fc9}
 body.immersive .planBox h2,body.immersive .planBox .hint{display:block!important}
 body.immersive #view-cards{padding-top:64px}
+
+/* je suis ici */
+.theme.wide{grid-column:1/-1;flex-direction:row;min-height:110px;font-size:1.6rem}
+.theme.wide img,.theme.wide .emo{max-width:150px}
+.hereChips{flex-wrap:wrap;gap:10px;margin:6px 0 14px}
+.hereChip{display:flex;align-items:center;gap:8px;padding:6px 14px 6px 6px;font-size:1.1rem}
+.hereChip img,.hereChip .emo{width:54px;height:40px;object-fit:cover;border-radius:10px;font-size:1.8rem;display:flex;align-items:center;justify-content:center}
+.hereChip.on{outline:4px solid #0e8f7e;background:#e3f6f2;color:#0b5e53}
+.hereBtn.hereMain{background:#0e8f7e;color:#fff}
+.hereCore .hereBtn{background:#f3eefc;color:#3b2a5c;text-shadow:none}
